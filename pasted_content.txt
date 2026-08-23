@@ -1,0 +1,255 @@
+#include <Servo.h>
+#include <AFMotor.h>
+
+Servo shoulder, elbow, gripper, base;
+
+const int SHOULDER_PIN = 2;
+const int ELBOW_PIN    = 13;
+const int GRIPPER_PIN  = 10;
+const int BASE_PIN     = 9;
+
+AF_DCMotor motor1(1);
+AF_DCMotor motor2(2);
+AF_DCMotor motor3(3);
+AF_DCMotor motor4(4);
+
+// Ultrasonic (optional)
+const int TRIG_PIN = 11;
+const int ECHO_PIN = 7;
+
+// ========== ADJUST THESE TO YOUR REAL ARM ==========
+const int SHOULDER_UP      = 40;
+const int SHOULDER_FORWARD = 90;
+const int SHOULDER_BACK    = 10;
+const int SHOULDER_CENTER  = 120;
+
+const int ELBOW_DOWN = 170;
+const int ELBOW_UP   = 80;
+
+const int GRIPPER_OPEN  = 100;
+const int GRIPPER_CLOSE = 50;
+
+// Full range for base (maximum possible with normal servo)
+const int BASE_MIN = 0;     // full left
+const int BASE_MAX = 180;   // full right
+const int BASE_CENTER = 90;
+
+const int MOVE_DELAY = 6;   // lower = faster arm
+
+int targetGripperClose = GRIPPER_CLOSE;
+bool hasItem = false;
+
+void setup() {
+  Serial.begin(9600);
+  Serial.println(F("ROBOT READY - FULL BASE RANGE"));
+
+  shoulder.attach(SHOULDER_PIN);
+  elbow.attach(ELBOW_PIN);
+  gripper.attach(GRIPPER_PIN);
+  base.attach(BASE_PIN);
+
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+
+  goHome();
+  stopCar();
+  printMenu();
+}
+
+void loop() {
+  if (Serial.available()) {
+    char c = Serial.read();
+    handleCommand(c);
+  }
+}
+
+void handleCommand(char c) {
+  // Angle commands
+  if ((c == 'G' || c == 'S' || c == 'E' || c == 'B') && Serial.available()) {
+    int next = Serial.peek();
+    if (next >= '0' && next <= '9') {
+      int a = readNumber();
+      a = constrain(a, 0, 180);
+      if (c == 'G') {
+        targetGripperClose = a;
+        setGripper(a);
+        return;
+      }
+      if (c == 'S') { smoothMove(shoulder, a, MOVE_DELAY); return; }
+      if (c == 'E') { smoothMove(elbow, a, MOVE_DELAY); return; }
+      if (c == 'B') { smoothMove(base, a, MOVE_DELAY); return; }
+    }
+  }
+
+  switch (c) {
+    case 'F': forward(); break;
+    case 'f': forwardSlow(); break;
+    case 'R': backward(); break;
+    case 'L': left(); break;
+    case 'r': right(); break;
+    case 'S': stopCar(); break;
+
+    case 'H': goHome(); break;
+    case 'U': armUp(); break;
+    case 'D': armDown(); break;
+    case 'T': armForward(); break;
+    case 'C': armCenter(); break;
+
+    case 'O': openGripper(); break;
+    case 'o': closeGripper(); break;
+
+    case 'N': baseLeft(); break;
+    case 'M': baseRight(); break;
+    case 'K': baseCenter(); break;
+
+    case 'P': pickSequence(); break;
+    case 'Q': dropSequence(); break;
+
+    case 'Y': {
+      float d = measureDistance();
+      Serial.println(d);
+      break;
+    }
+
+    case 'X': emergency(); break;
+    case '?': printMenu(); break;
+    default: break;
+  }
+}
+
+int readNumber() {
+  int val = 0;
+  while (Serial.available()) {
+    int c = Serial.peek();
+    if (c >= '0' && c <= '9') {
+      Serial.read();
+      val = val * 10 + (c - '0');
+    } else break;
+  }
+  return val;
+}
+
+void smoothMove(Servo &s, int target, int d) {
+  int cur = s.read();
+  int step = (target > cur) ? 1 : -1;
+  while (cur != target) {
+    cur += step;
+    s.write(cur);
+    delay(d);
+    if ((step > 0 && cur > target) || (step < 0 && cur < target)) cur = target;
+  }
+}
+
+void setGripper(int angle) {
+  angle = constrain(angle, 0, 180);
+  int cur = gripper.read();
+  int step = (angle > cur) ? 1 : -1;
+  while (cur != angle) {
+    cur += step;
+    gripper.write(cur);
+    delay(10);
+    if ((step > 0 && cur > angle) || (step < 0 && cur < angle)) cur = angle;
+  }
+}
+
+void forward()     { setMotors(FORWARD, 180); }
+void forwardSlow() { setMotors(FORWARD, 110); }
+void backward()    { setMotors(BACKWARD, 180); }
+void left()        { turnMotors(BACKWARD, FORWARD, 160); }
+void right()       { turnMotors(FORWARD, BACKWARD, 160); }
+void stopCar()     { setMotors(RELEASE, 0); }
+
+void setMotors(int dir, int spd) {
+  motor1.run(dir); motor2.run(dir); motor3.run(dir); motor4.run(dir);
+  motor1.setSpeed(spd); motor2.setSpeed(spd); motor3.setSpeed(spd); motor4.setSpeed(spd);
+}
+
+void turnMotors(int d1, int d2, int spd) {
+  motor1.run(d1); motor2.run(d1); motor3.run(d2); motor4.run(d2);
+  motor1.setSpeed(spd); motor2.setSpeed(spd); motor3.setSpeed(spd); motor4.setSpeed(spd);
+}
+
+float measureDistance() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+  long duration = pulseIn(ECHO_PIN, HIGH, 30000);
+  if (duration == 0) return 999.0;
+  return duration * 0.034 / 2.0;
+}
+
+void goHome() {
+  smoothMove(base, BASE_CENTER, MOVE_DELAY);
+  smoothMove(shoulder, SHOULDER_CENTER, MOVE_DELAY);
+  smoothMove(elbow, ELBOW_UP, MOVE_DELAY);
+  openGripper();
+  hasItem = false;
+}
+
+void armUp()      { smoothMove(shoulder, SHOULDER_UP, MOVE_DELAY); }
+void armDown()    {
+  smoothMove(shoulder, SHOULDER_FORWARD, MOVE_DELAY);
+  smoothMove(elbow, ELBOW_DOWN, MOVE_DELAY);
+}
+void armForward() { smoothMove(shoulder, SHOULDER_FORWARD, MOVE_DELAY); }
+void armCenter()  {
+  smoothMove(shoulder, SHOULDER_CENTER, MOVE_DELAY);
+  smoothMove(elbow, ELBOW_UP, MOVE_DELAY);
+}
+
+void openGripper()  { setGripper(GRIPPER_OPEN); }
+void closeGripper() { setGripper(GRIPPER_CLOSE); }
+
+void baseLeft()   { smoothMove(base, BASE_MIN, MOVE_DELAY); }
+void baseRight()  { smoothMove(base, BASE_MAX, MOVE_DELAY); }
+void baseCenter() { smoothMove(base, BASE_CENTER, MOVE_DELAY); }
+
+void pickSequence() {
+  if (hasItem) return;
+  openGripper();
+  delay(200);
+  smoothMove(shoulder, SHOULDER_FORWARD, MOVE_DELAY);
+  delay(120);
+  smoothMove(elbow, ELBOW_DOWN, MOVE_DELAY);
+  delay(280);
+  setGripper(targetGripperClose);   // size-based gripper
+  delay(350);
+  hasItem = true;
+  smoothMove(elbow, ELBOW_UP, MOVE_DELAY);
+  delay(120);
+  smoothMove(shoulder, SHOULDER_BACK, MOVE_DELAY);
+}
+
+void dropSequence() {
+  if (!hasItem) return;
+  smoothMove(shoulder, SHOULDER_UP, MOVE_DELAY);
+  delay(120);
+  smoothMove(shoulder, SHOULDER_FORWARD, MOVE_DELAY);
+  delay(120);
+  smoothMove(elbow, ELBOW_DOWN, MOVE_DELAY);
+  delay(220);
+  openGripper();
+  delay(280);
+  hasItem = false;
+  smoothMove(elbow, ELBOW_UP, MOVE_DELAY);
+  delay(120);
+  smoothMove(shoulder, SHOULDER_CENTER, MOVE_DELAY);
+}
+
+void emergency() {
+  stopCar();
+}
+
+void printMenu() {
+  Serial.println(F("\n========== REAL ROBOT CONTROLS =========="));
+  Serial.println(F("CAR:     F(fwd) f(slow) R(back) L(left) r(right) S(stop)"));
+  Serial.println(F("ARM:     H(home) U(up) D(down) T(forward) C(center)"));
+  Serial.println(F("GRIPPER: O(open) o(close)"));
+  Serial.println(F("BASE:    N(left) M(right) K(center)   [0-180 full range]"));
+  Serial.println(F("ACTIONS: P(pick) Q(drop)"));
+  Serial.println(F("ANGLES:  Gxxx (gripper)  Sxxx (shoulder)  Exxx (elbow)  Bxxx (base)"));
+  Serial.println(F("OTHER:   Y(ultrasonic)  X(emergency)  ?(menu)"));
+  Serial.println(F("========================================="));
+}

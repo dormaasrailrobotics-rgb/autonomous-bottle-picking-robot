@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>ros2_bottle_robot</name>
+  <version>0.0.1</version>
+  <description>ROS2 package for the autonomous bottle-picking robot (perception and control nodes).</description>
+  <maintainer email="user@example.com">User</maintainer>
+  <license>Apache-2.0</license>
+  <depend>rclpy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <exec_depend>python3</exec_depend>
+</package>

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bottle Robot Control</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand-block">
+          <div class="brand-mark">BR</div>
+          <div>
+            <div class="eyebrow">Autonomous lab</div>
+            <h1>Bottle Robot</h1>
+          </div>
+        </div>
+
+        <nav class="nav-panel">
+          <button class="nav-item active">Overview</button>
+          <button class="nav-item">Perception</button>
+          <button class="nav-item">Arm</button>
+          <button class="nav-item">Logs</button>
+        </nav>
+
+        <div class="safety-box">
+          <div class="pill success" id="safetyStatus">Safe</div>
+          <div class="safety-copy">Local network dashboard only. Hardware safety is still controlled by the Arduino safety layer and physical E-stop.</div>
+        </div>
+      </aside>
+
+      <main class="main-panel">
+        <header class="topbar">
+          <div>
+            <div class="eyebrow">Mission control</div>
+            <h2>Robot overview</h2>
+          </div>
+          <div class="status-cluster">
+            <span class="status-dot"></span>
+            <span id="ipAddress">192.168.0.10</span>
+          </div>
+        </header>
+
+        <section class="stats-grid">
+          <article class="stat-card accent">
+            <div class="stat-header">
+              <span>State</span>
+              <span class="mini-tag" id="modeBadge">Manual</span>
+            </div>
+            <div class="big-number" id="stateValue">SAFE_IDLE</div>
+            <div class="helper-text">Mission mode and safety gate</div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-header">
+              <span>Distance</span>
+              <span class="mini-tag" id="distanceBadge">cm</span>
+            </div>
+            <div class="big-number" id="distanceValue">999.0</div>
+            <div class="helper-text">Ultrasonic obstacle range</div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-header">
+              <span>Battery</span>
+              <span class="mini-tag" id="batteryBadge">v</span>
+            </div>
+            <div class="big-number" id="batteryValue">12.7</div>
+            <div class="helper-text">Drive system voltage</div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-header">
+              <span>Holding</span>
+              <span class="mini-tag" id="holdingBadge">0</span>
+            </div>
+            <div class="big-number" id="holdingValue">No</div>
+            <div class="helper-text">Grasp verification state</div>
+          </article>
+        </section>
+
+        <section class="content-grid">
+          <div class="panel camera-panel">
+            <div class="panel-header">
+              <h3>Perception</h3>
+              <span class="mini-tag">Live</span>
+            </div>
+
+            <div class="camera-view">
+              <div class="view-overlay">
+                <div class="target-ring"></div>
+                <div class="reticle"></div>
+              </div>
+              <div class="camera-data">
+                <div>
+                  <span>Confidence</span>
+                  <strong id="confidenceValue">0.00</strong>
+                </div>
+                <div>
+                  <span>Camera</span>
+                  <strong id="cameraStatus">Online</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel control-panel">
+            <div class="panel-header">
+              <h3>Controls</h3>
+              <span class="mini-tag" id="heartbeatBadge">OK</span>
+            </div>
+
+            <div class="action-grid">
+              <button data-command="SAFE_IDLE">Safe idle</button>
+              <button data-command="ENABLE_MANUAL">Enable manual</button>
+              <button data-command="SEARCH">Search</button>
+              <button data-command="HOME">Home arm</button>
+              <button data-command="PICK">Pick</button>
+              <button data-command="DROP">Drop</button>
+              <button data-command="RESET_FAULT">Reset fault</button>
+              <button data-command="STOP" class="danger">Stop</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="bottom-grid">
+          <div class="panel chart-panel">
+            <div class="panel-header">
+              <h3>Telemetry</h3>
+              <span class="mini-tag">Past 2 min</span>
+            </div>
+            <canvas id="telemetryChart" width="520" height="180"></canvas>
+          </div>
+
+          <div class="panel logs-panel">
+            <div class="panel-header">
+              <h3>System log</h3>
+              <span class="mini-tag" id="lastCommandBadge">NONE</span>
+            </div>
+            <div class="log-list" id="logList"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+</html>

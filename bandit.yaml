@@ -1,0 +1,13 @@
+# Bandit configuration to reduce noise for local scans
+# Note: Bandit does not always auto-detect this file; use with --configfile if needed.
+exclude:
+  - .venv
+  - tests
+  - ros2_ws
+skips:
+  # Skip assert-used warnings in test files
+  - B101
+  # Skip literal_eval-related blacklist warnings that come from vendor code
+  - B307
+  # Skip try/except/pass warnings where we intentionally perform defensive cleanup
+  - B110

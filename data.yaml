@@ -1,0 +1,7 @@
+# Update this absolute path after copying your dataset to the Pi or training computer.
+path: /home/ubuntu/bottle_robot/training/dataset
+train: images/train
+val: images/val
+
+names:
+  0: bottle
